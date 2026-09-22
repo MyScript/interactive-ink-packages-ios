@@ -109,6 +109,36 @@ typedef struct _IINKPlaceholderInteractivityOptions
                              error:(NSError * _Nullable * _Nullable)error
                                    NS_SWIFT_NAME(userData(placeholder:));
 
+/**
+ * Returns the url corresponding to a placeholder image.
+ *
+ * @param placeholder the placeholder image.
+ * @param error the recipient for the error description object
+ *   * IINKErrorInvalidArgument when `placeholder` is not a valid placeholder image.
+ *   * IINKErrorRuntime when editor is not associated with a Raw Content part.
+ * @return the url.
+ *
+ * @since 4.6
+ */
+- (nullable NSString *)getUrl:(nonnull NSObject<IINKIContentSelection> *)placeholder
+                         error:(NSError * _Nullable * _Nullable)error
+                               NS_SWIFT_NAME(url(placeholder:));
+
+/**
+ * Returns the mime type corresponding to a placeholder image.
+ *
+ * @param placeholder the placeholder image.
+ * @param error the recipient for the error description object
+ *   * IINKErrorInvalidArgument when `placeholder` is not a valid placeholder image.
+ *   * IINKErrorRuntime when editor is not associated with a Raw Content part.
+ * @return the mime type.
+ *
+ * @since 4.6
+ */
+- (nullable IINKMimeTypeValue *)getMimeType:(nonnull NSObject<IINKIContentSelection> *)placeholder
+                                       error:(NSError * _Nullable * _Nullable)error
+                                             NS_SWIFT_NAME(mimeType(placeholder:));
+
 
 /**
  * Set a placeholder image visibility.

@@ -111,6 +111,8 @@
 /**
  * Returns the changeset corresponding to an undo to the given id.
  *
+ * @note this function will wait for pending gestures recognition.
+ *
  * @param id the id in the undo/redo stack.
  * @param error the recipient for the error description object
  *   * IINKErrorRuntime when associated editor has been destroyed.
@@ -123,6 +125,8 @@
 
 /**
  * Returns the changeset corresponding to a redo from the given id.
+ *
+ * @note this function will wait for pending gestures recognition.
  *
  * @param id the id in the undo/redo stack.
  * @param error the recipient for the error description object

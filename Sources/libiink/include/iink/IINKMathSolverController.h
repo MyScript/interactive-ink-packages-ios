@@ -35,16 +35,20 @@ typedef NS_ENUM(NSUInteger, IINKMathDiagnostic)
   IINKMathDiagnosticNoVariable                     = 5,
   /** There are too many undefined variables. */
   IINKMathDiagnosticTooManyVariables               = 6,
+  /** The task result is true. */
+  IINKMathDiagnosticIsTrue                         = 7,
+  /** The task result is false. */
+  IINKMathDiagnosticIsFalse                        = 8,
   /** Task does not apply or nothing to do, in respect to the current configuration. */
-  IINKMathDiagnosticNotApplicable                  = 7,
+  IINKMathDiagnosticNotApplicable                  = 9,
   /** Computation leads to a division by zero. */
-  IINKMathDiagnosticDivisionByZero                 = 8,
+  IINKMathDiagnosticDivisionByZero                 = 10,
   /** Computation leads to a number overflow. */
-  IINKMathDiagnosticNumberOverflow                 = 9,
+  IINKMathDiagnosticNumberOverflow                 = 11,
   /** Computation leads to a number underflow. */
-  IINKMathDiagnosticNumberUnderflow                = 10,
+  IINKMathDiagnosticNumberUnderflow                = 12,
   /** Computation leads to an invalid operation. */
-  IINKMathDiagnosticInvalidOperation               = 11,
+  IINKMathDiagnosticInvalidOperation               = 13,
 };
 
 //==============================================================================

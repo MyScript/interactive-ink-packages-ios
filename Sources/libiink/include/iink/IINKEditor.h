@@ -544,6 +544,82 @@ typedef NS_ENUM(NSUInteger, IINKImageFit)
         NS_SWIFT_NAME(pointerMove(point:timestamp:force:tilt:orientation:type:pointerId:));
 
 /**
+ * Registers a pointer move event, along with predicted future events to use
+ * for low-latency rendering.
+ *
+ * @param point pointer event coordinates (view coordinates in pixel).
+ * @param t pointer event timestamp, in ms since Unix EPOCH.
+ * @param f normalized pressure, in [0,1].
+ * @param type the type of input.
+ * @param pointerId the id of the pointer.
+ * @param predictedEvents the predicted "move" events (view coordinates in pixel), ordered from
+ *   soonest to furthest in the future. Only the x, y and t fields are currently used. May be empty.
+ * @param count the predicted event count.
+ * @param error the recipient for the error description object
+ *   * IINKErrorInvalidArgument when pointerType is invalid.
+ *   * IINKErrorInvalidArgument when x or y is not a number.
+ *   * IINKErrorInvalidArgument when t exceeds year 9999.
+ *   * IINKErrorInvalidArgument when f is not a number or is negative.
+ *   * IINKErrorInvalidArgument when an element of predictedEvents has an x or y that is not a number.
+ *   * IINKErrorInvalidArgument when an element of predictedEvents has a t that exceeds year 9999.
+ *   * IINKErrorInvalidArgument when stroke has too many points.
+ *   * IINKErrorPointerSequence when `pointerDown()` has not been called before.
+ * @return `YES` on success, otherwise `NO`.
+ *
+ * @since 4.5.1
+ */
+- (BOOL)pointerMove:(CGPoint)point
+                 at:(int64_t)t
+              force:(float)f
+               type:(IINKPointerType)type
+          pointerId:(NSInteger)pointerId
+    predictedEvents:(nonnull IINKPointerEvent *)predictedEvents
+              count:(NSInteger)count
+              error:(NSError * _Nullable * _Nullable)error
+        NS_SWIFT_NAME(pointerMove(point:timestamp:force:type:pointerId:predictedEvents:count:));
+
+/**
+ * Registers a pointer move event, along with predicted future events to use
+ * for low-latency rendering.
+ *
+ * @param point pointer event coordinates (view coordinates in pixel).
+ * @param t pointer event timestamp, in ms since Unix EPOCH.
+ * @param f normalized pressure, in [0,1].
+ * @param tilt the tilt in radians. 0 is perpendicular, Pi/2 if flat on screen.
+ * @param orientation the orientation in radians. 0 is pointing up, -Pi/2 is left, Pi/2 is right, +/-Pi is down.
+ * @param type the type of input.
+ * @param pointerId the id of the pointer.
+ * @param predictedEvents the predicted "move" events (view coordinates in pixel), ordered from
+ *   soonest to furthest in the future. Only the x, y and t fields are currently used. May be empty.
+ * @param count the predicted event count.
+ * @param error the recipient for the error description object
+ *   * IINKErrorInvalidArgument when pointerType is invalid.
+ *   * IINKErrorInvalidArgument when x or y is not a number.
+ *   * IINKErrorInvalidArgument when t exceeds year 9999.
+ *   * IINKErrorInvalidArgument when f is not a number or is negative.
+ *   * IINKErrorInvalidArgument when tilt is not a number or is outside 0..Pi/2.
+ *   * IINKErrorInvalidArgument when orientation is not a number or is outside -Pi..Pi.
+ *   * IINKErrorInvalidArgument when an element of predictedEvents has an x or y that is not a number.
+ *   * IINKErrorInvalidArgument when an element of predictedEvents has a t that exceeds year 9999.
+ *   * IINKErrorInvalidArgument when stroke has too many points.
+ *   * IINKErrorPointerSequence when `pointerDown()` has not been called before.
+ * @return `YES` on success, otherwise `NO`.
+ *
+ * @since 4.5.1
+ */
+- (BOOL)pointerMove:(CGPoint)point
+                 at:(int64_t)t
+              force:(float)f
+               tilt:(float)tilt
+        orientation:(float)orientation
+               type:(IINKPointerType)type
+          pointerId:(NSInteger)pointerId
+    predictedEvents:(nonnull IINKPointerEvent *)predictedEvents
+              count:(NSInteger)count
+              error:(NSError * _Nullable * _Nullable)error
+        NS_SWIFT_NAME(pointerMove(point:timestamp:force:tilt:orientation:type:pointerId:predictedEvents:count:));
+
+/**
  * Registers a pointer up event.
  *
  * @param point pointer event coordinates (view coordinates in pixel).

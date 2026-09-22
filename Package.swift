@@ -9,12 +9,12 @@ let hostingUrlSuffix = ""
 
 // Map between the available frameworks and their zip package checksum
 let frameworks = [
-    "libiinkC": "d659b88e2cae3a512e5bc8d2a1ea9e2dda365302b81b1887a2f90d6c3f69b96f",
+    "libiinkC": "fce74dfdb292b03021266262c4187e5246cd9bd7a0ca5610f21b3909595ab61c",
 
 ] // end of: frameworks
 
 let frameworksAssetIds = [
-    "libiinkC": "461920296",
+    "libiinkC": "581082126",
 
 ] // end of: asset ids
 
