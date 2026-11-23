@@ -12,12 +12,12 @@ An example of use can be found in https://github.com/MyScript/interactive-ink-ex
 
 ## Documentation
 
-A complete guide is available on [MyScript Developer website](https://developer.myscript.com/docs/interactive-ink/latest/ios/).
+A complete guide is available on [MyScript Developer website](https://developer.myscript.com/docs/sdk/latest/swift/getting-started/setup).
 The API Reference is available directly in Xcode once the dependencies are downloaded.
 
 ## Getting support, giving feedback
 
-You can get some support or give feedback from the dedicated section on [MyScript Developer website](https://developer.myscript.com/support/).
+You can get some support or give feedback from the dedicated section on [MyScript Developer website](https://developer.myscript.com/support).
 
 ## Something to show?
 

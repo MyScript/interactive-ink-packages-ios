@@ -131,7 +131,8 @@ let targets = createTargets()
 let package = Package(
     name: "MyScript iink SDK",
     platforms: [
-        .iOS(.v15)
+        .iOS("15.0"),
+        .macCatalyst("17.0")
     ],
     products: [
         .library(
