@@ -44,7 +44,7 @@
 /**
  * Checks if expression represents a variable definition and returns the associated information.
  * An expression represents a variable definition if it is an equation with a single variable
- * on the left of the equal sign and at least one constant expression on the right (first value is used).
+ * on the left of the equal sign and a valid expression on the right (numeric values have priority).
  * Example: `"a = 1/2"` or `"b = 1/3 = 0.33"`
  */
 @property (nonatomic, readonly, nonnull) IINKMathVariableDefinition* variableDefinition;
@@ -53,6 +53,19 @@
  * Information about all variables associated with the expression.
  */
 @property (nonatomic, readonly, nonnull) NSArray<IINKMathVariableInfo *> *variables;
+
+/**
+ * The variables context of the expression, so `setVariablesContext:error:` can restore it later.
+ * E.g. once serialized along with `expression`. It holds every variable definition the expression resolves:
+ *  * the ones copied from a block by `IINKMathSolverController` `extractExternalExpression:error:`
+ *  * the ones set by `setVariableValue:value:error:` or `setVariableExpression:expression:mimeType:error:`, kept apart
+ *    from the copied ones, which still apply again once removed
+ *
+ * It is a JSON string.
+ *
+ * @since 4.7
+ */
+@property (nonatomic, readonly, nonnull) NSString *variablesContext;
 
 
 
@@ -140,10 +153,110 @@
  * @param error the recipient for the error description object
  *  * IINKErrorInvalidArgument when `name` is an invalid variable name.
  *
- * @return `YES` if the variable existed, otherwise `NO`.
+ * @return a value that is `YES` if the variable existed, otherwise `NO`, or `nil` on error.
+ *
+ * @deprecated since 4.7, use `removeVariable:error:` instead.
  */
-- (BOOL)removeVariableValue:(nonnull NSString *)name
+- (nullable IINKBoolValue *)removeVariableValue:(nonnull NSString *)name
                       error:(NSError * _Nullable * _Nullable)error
-                 NS_SWIFT_NAME(removeVariableValue(forName:));
+                 NS_SWIFT_NAME(removeVariableValue(forName:))
+                 DEPRECATED_MSG_ATTRIBUTE("Use removeVariable:error: instead.");
+
+/**
+ * Returns what the given variable name is defined as for the expression.
+ * This is the definition `getVariableValue:error:` reads, whatever its source:
+ *  * set by `setVariableExpression:expression:mimeType:error:`: that expression, e.g. `\frac{1}{2}`
+ *  * copied from a block by `IINKMathSolverController` `extractExternalExpression:error:`: as
+ *    `IINKMathSolverController` `getVariableExpression:name:mimeType:error:` returned it for that block
+ *  * set by `setVariableValue:value:error:`: that value
+ *  * a predefined constant: its symbol, e.g. `\pi`
+ *
+ * @param name the variable name.
+ * @param mimeType the MIME type of the returned expression. Only `IINKMimeTypeLaTeX` is currently supported.
+ * @param error the recipient for the error description object
+ *  * IINKErrorInvalidArgument when `name` is an invalid variable name, or is not defined.
+ *  * IINKErrorInvalidArgument when the specified MIME type is not supported.
+ *
+ * @return the expression the variable is defined as.
+ *
+ * @since 4.7
+ */
+- (nullable NSString *)getVariableExpression:(nonnull NSString *)name
+                                    mimeType:(IINKMimeType)mimeType
+                                       error:(NSError * _Nullable * _Nullable)error
+                                 NS_SWIFT_NAME(getVariableExpression(forName:mimeType:));
+
+/**
+ * Sets the expression the given variable name is defined as for the expression, as
+ * `IINKMathSolverController` `setVariableExpression:name:expression:mimeType:error:` does for a block.
+ * It replaces the value set by `setVariableValue:value:error:` for that name, if any, and `removeVariable:error:` removes it.
+ * For an expression extracted from a block, it overrides the definition copied from that block, which applies
+ * again once removed.
+ *
+ * An expression that is a number on its own (e.g. `\frac{1}{2}`) gives the variable that value, which
+ * `getVariableValue:error:` returns. Any other expression (e.g. `2x + 1`) defines a symbolic variable, substituted
+ * by the expression where it is used: it has no value, so `getVariableValue:error:` fails. The variables the expression
+ * uses are resolved as the expression resolves its own.
+ *
+ * @note the expression uses a copy of the `Editor` configuration when it was created: later changes to the `Editor`
+ *   configuration do not apply to it. For an expression extracted from a block, the definitions are copied as the
+ *   block resolves them then: a symbolic one the configuration does not allow is replaced by what applies instead.
+ *
+ * @param name the variable name.
+ * @param expression the expression the variable is defined as.
+ * @param mimeType the MIME type of `expression`. Only `IINKMimeTypeLaTeX` is currently supported.
+ * @param error the recipient for the error description object
+ *  * IINKErrorInvalidArgument when `name` is an invalid or a predefined variable name.
+ *  * IINKErrorInvalidArgument when the specified MIME type is not supported.
+ *  * IINKErrorInvalidArgument when `expression` is empty or invalid, or when it uses `name`.
+ *  * IINKErrorRuntime when "math.solver.type" is not "symbolic" or
+ *    "math.solver.auto-variable-management.allow-symbolic" is `NO`.
+ *
+ * @return `YES` on success, otherwise `NO`.
+ *
+ * @since 4.7
+ */
+- (BOOL)setVariableExpression:(nonnull NSString *)name
+                   expression:(nonnull NSString *)expression
+                     mimeType:(IINKMimeType)mimeType
+                        error:(NSError * _Nullable * _Nullable)error
+                  NS_SWIFT_NAME(setVariableExpression(forName:expression:mimeType:));
+
+/**
+ * Removes the definition of the given variable name set on the expression,
+ * whether by `setVariableValue:value:error:` or `setVariableExpression:expression:mimeType:error:`.
+ * For an expression extracted from a block, the definition copied from that block then applies again.
+ *
+ * @param name the variable name.
+ * @param error the recipient for the error description object
+ *
+ * @return a value that is `YES` if the variable existed, otherwise `NO`, or `nil` on error.
+ *
+ * @since 4.7
+ */
+- (nullable IINKBoolValue *)removeVariable:(nonnull NSString *)name
+                 error:(NSError * _Nullable * _Nullable)error
+           NS_SWIFT_NAME(removeVariable(forName:));
+
+/**
+ * Replaces the variables context of the expression with one returned by `variablesContext`.
+ * An empty `context` resets it: the expression then resolves no definition, as one created by
+ * `IINKMathSolverController` `parseExternalExpression:mimeType:error:`.
+ *
+ * @param context the variables context, as returned by `variablesContext`, or an empty string to reset it.
+ * @param error the recipient for the error description object
+ *  * IINKErrorInvalidArgument when `context` is not a valid variables context,
+ *    or holds an expression that does not parse with the configuration of the expression.
+ *  * IINKErrorRuntime when `context` holds a variable defined by `setVariableExpression:expression:mimeType:error:`
+ *    without a numeric value, and "math.solver.type" is not "symbolic" or
+ *    "math.solver.auto-variable-management.allow-symbolic" is `NO`.
+ *
+ * @return `YES` on success, otherwise `NO`.
+ *
+ * @since 4.7
+ */
+- (BOOL)setVariablesContext:(nonnull NSString *)context
+                      error:(NSError * _Nullable * _Nullable)error
+                NS_SWIFT_NAME(setVariablesContext(_:));
 
 @end

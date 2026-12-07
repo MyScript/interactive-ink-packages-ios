@@ -111,12 +111,20 @@
         NS_SWIFT_NAME(start(_:profile:overrideConfiguration:));
 
 /**
- * Adds text in the current handwriting generation.
+ * Adds content to the current handwriting generation.
  *
- * @param label the input label that the generated handwritten content must match.
- * @param type the mime type describing the format of the `label`.
+ * When `type` is `IINKMimeTypeText`, `label` is the plain text to generate.
+ *
+ * When `type` is `IINKMimeTypeJIIX`, `label` must be a JIIX string corresponding to the export of a Text block
+ * in a Raw Content part to be refined.
+ * The export must be made with the following configuration keys enabled: `export.jiix.strokes = true`,
+ * `export.jiix.text.chars = true`, `export.jiix.text.words = true`, and `export.jiix.text.lines = true`.
+ *
+ * @param label the input label (plain text or JIIX string).
+ * @param type the mime type describing the format of `label`.
  * @param error the recipient for the error description object
  *   * IINKErrorInvalidArgument when `type` is not supported by this handwriting generator.
+ *   * IINKErrorInvalidArgument when `type` is `IINKMimeTypeJIIX` and the JIIX is missing required export configuration keys.
  *   * IINKErrorRuntime when a handwriting generation has not been started (see `start()`).
  */
 - (BOOL)add:(nonnull NSString *)label
@@ -125,7 +133,7 @@
         NS_SWIFT_NAME(add(_:type:));
 
 /**
- * Tells the handwriting generation to not wait for more text to add.
+ * Tells the handwriting generation to not wait for more content to add.
  *
  * @param error the recipient for the error description object
  *   * IINKErrorRuntime when a handwriting generation has not been started (see `start()` and `add()`).

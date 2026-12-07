@@ -87,6 +87,8 @@ typedef NS_ENUM(NSUInteger, IINKMathDiagnostic)
  * Enumerates the possible sources from which a variable can be defined.
  *
  * @note `IINKMathVariableSourceTypeAPI` variables have priority over `IINKMathVariableSourceTypeBlock` variables, which have priority over `IINKMathVariableSourceTypeAPIGlobal` variables.
+ *   A variable used by a definition from another block resolves as the block using that definition resolves it,
+ *   `IINKMathVariableSourceTypeAPIGlobal` variables included, otherwise as the block defining it does.
  *   `IINKMathVariableSourceTypePredefined` variables cannot be redefined.
  *
  * @since 4.1
@@ -96,9 +98,9 @@ typedef NS_ENUM(NSUInteger, IINKMathVariableSourceType)
   /** The variable has not been defined. */
   IINKMathVariableSourceTypeUndefined  = 0,
 
-  /** The local variable was defined through `IINKMathSolverController::setVariableValue(blockId, ...)`. */
+  /** The local variable was defined through `setVariableValue:name:value:error:` or `setVariableExpression:name:expression:mimeType:error:` with a block id. */
   IINKMathVariableSourceTypeAPI        = 1,
-  /** The global variable was defined through `IINKMathSolverController::setVariableValue("", ...)`. */
+  /** The global variable was defined through `setVariableValue:name:value:error:` or `setVariableExpression:name:expression:mimeType:error:` with an empty block id. */
   IINKMathVariableSourceTypeAPIGlobal  = 2,
   /** The variable was defined through a block expression. */
   IINKMathVariableSourceTypeBlock      = 3,
@@ -150,10 +152,17 @@ typedef NS_ENUM(NSUInteger, IINKMathVariableSourceType)
 
 - (nonnull instancetype) init:(nonnull NSString *)name :(IINKMathVariableSourceType)sourceType :(nullable NSString *)sourceId :(int)occurrenceCount;
 
+/**
+ * Creates a new `IINKMathVariableInfo` instance.
+ *
+ * @since 4.7
+ */
+- (nonnull instancetype) init:(nonnull NSString *)name :(IINKMathVariableSourceType)sourceType :(nullable NSString *)sourceId :(int)occurrenceCount :(BOOL)numeric;
+
 /** The name of the variable. */
 @property (nonatomic, readonly, nonnull) NSString *name;
 
-/** The source from which the variable was defined, or `IINKMathVariableSourceType::undefined`. */
+/** The source from which the variable was defined, or `IINKMathVariableSourceTypeUndefined`. */
 @property (nonatomic, readonly) IINKMathVariableSourceType sourceType;
 
 /** The identifier of the block where the variable was defined, or an empty string if not applicable. */
@@ -161,6 +170,13 @@ typedef NS_ENUM(NSUInteger, IINKMathVariableSourceType)
 
 /** The number of times the variable appears in the block expression. */
 @property (nonatomic, readonly) int occurrenceCount;
+
+/**
+ * `YES` when the variable resolves to an actual number, `NO` when symbolic or undefined.
+ *
+ * @since 4.7
+ */
+@property (nonatomic, readonly) BOOL numeric;
 
 @end
 
@@ -185,10 +201,21 @@ typedef NS_ENUM(NSUInteger, IINKMathVariableSourceType)
  */
 - (BOOL)valid;
 
+/**
+ * Returns `YES` if `value` holds an actual number.
+ * A valid definition may have none: see `asVariableDefinition:error:`.
+ *
+ * @since 4.7
+ */
+- (BOOL)isNumeric;
+
 /** The name of the variable, empty if not valid. */
 @property (nonatomic, readonly, nonnull) NSString *name;
 
-/** The value of the variable. */
+/**
+ * The value of the variable, `NaN` when it holds no actual number.
+ * A valid definition may have none: see `asVariableDefinition:error:`.
+ */
 @property (nonatomic, readonly) double value;
 
 @end
@@ -209,7 +236,14 @@ typedef NS_ENUM(NSUInteger, IINKMathVariableSourceType)
 
 - (nonnull instancetype) init:(double)value :(IINKMathVariableSourceType)sourceType :(nonnull NSString *)blockId;
 
-/** The value associated with the definition. */
+/**
+ * Returns `YES` if `value` holds an actual number.
+ *
+ * @since 4.7
+ */
+- (BOOL)isNumeric;
+
+/** The value associated with the definition, `NaN` when it holds no actual number. */
 @property (nonatomic, readonly) double value;
 
 /** The source type associated with the definition. */
@@ -356,7 +390,7 @@ overrideConfiguration:(nullable IINKParameterSet *)overrideConfiguration
  * Returns the diagnostic info for the given task and the specified block.
  *
  * @param blockId the identifier of the block.
- * @param task the task to diagnose: either `"numerical-computation"` or `"evaluation"`.
+ * @param task the task to diagnose: either `"numerical-computation"`, `"evaluation"` or `"verification"` (symbolic solver only, since 4.6).
  * @param overrideConfiguration the extra configuration used.
  * @param error the recipient for the error description object
  *  * IINKErrorInvalidArgument when `blockId` is invalid.
@@ -443,10 +477,10 @@ overrideConfiguration:(nullable IINKParameterSet *)overrideConfiguration
 /**
  * Checks if the specified block represents a variable definition and returns
  * the associated information.
- * A block represents a variable definition if it is an equation with a
- * single variable on the left of the equal sign and a constant expression
- * on the right.
- * Example: `"a = 1/2"`
+ * A block represents a variable definition if it is an equation with a single variable
+ * on the left of the equal sign and a valid expression on the right (numeric values have priority).
+ * By Default, only numeric definitions are allowed, see "allow-symbolic" configuration entry (symbolic solver only, since 4.6).
+ * Example: `"a = 1/2"`, `"b = 1/3 = 0.33"` or `"y = x² + 1"`
  *
  * @param blockId the identifier of the block.
  * @param error the recipient for the error description object
@@ -465,7 +499,7 @@ overrideConfiguration:(nullable IINKParameterSet *)overrideConfiguration
  * Returns the list of all variable definitions.
  *
  * @param error the recipient for the error description object
- *  * IINKErrorRuntime when associated part type is not "Raw Content" or block type is not "Math".
+ *  * IINKErrorRuntime when associated part type is not "Raw Content".
  *
  * @return the list of all variable definitions.
  *
@@ -482,7 +516,7 @@ overrideConfiguration:(nullable IINKParameterSet *)overrideConfiguration
  *  * IINKErrorInvalidArgument when `blockId` is invalid.
  *  * IINKErrorRuntime when associated part type is not "Raw Content" or block type is not "Math".
  *
- * @return a vector containing the information of all variables.
+ * @return an array containing the information of all variables.
  *
  * @since 4.1
  */
@@ -497,7 +531,8 @@ overrideConfiguration:(nullable IINKParameterSet *)overrideConfiguration
  * @param name the variable name.
  * @param error the recipient for the error description object
  *  * IINKErrorInvalidArgument when `blockId` is invalid.
- *  * IINKErrorInvalidArgument if `name` is not an existing variable name.
+ *  * IINKErrorInvalidArgument if `name` is not an existing variable name, or if it has no numeric
+ *    value in that block: check `IINKMathVariableDefinition` `isNumeric` before asking for a value.
  *  * IINKErrorRuntime when associated part type is not "Raw Content" or block type is not "Math".
  *
  * @return a variable value.
@@ -513,6 +548,8 @@ overrideConfiguration:(nullable IINKParameterSet *)overrideConfiguration
  * Sets the value associated with the given variable name, for the specified block or as global variable.
  *
  * @note `IINKMathVariableSourceTypeAPI` variables have priority over `IINKMathVariableSourceTypeBlock` variables, which have priority over `IINKMathVariableSourceTypeAPIGlobal` variables.
+ *   A variable used by a definition from another block resolves as the block using that definition resolves it,
+ *   `IINKMathVariableSourceTypeAPIGlobal` variables included, otherwise as the block defining it does.
  *   `IINKMathVariableSourceTypePredefined` variables cannot be redefined.
  *
  * @param blockId the identifier of the block, or empty for global variable.
@@ -541,23 +578,116 @@ overrideConfiguration:(nullable IINKParameterSet *)overrideConfiguration
  *  * IINKErrorInvalidArgument when `blockId` is invalid.
  *  * IINKErrorRuntime when associated part type is not "Raw Content" or block type is not "Math".
  *
- * @return `YES` if the variable existed, otherwise `NO`.
+ * @return a value that is `YES` if the variable existed, otherwise `NO`, or `nil` on error.
  *
  * @since 4.1
+ * @deprecated since 4.7, use `removeVariable:name:error:` instead.
  */
-- (BOOL)removeVariableValue:(nonnull NSString *)blockId
+- (nullable IINKBoolValue *)removeVariableValue:(nonnull NSString *)blockId
                        name:(nonnull NSString *)name
                        error:(NSError * _Nullable * _Nullable)error
-                 NS_SWIFT_NAME(removeVariableValue(forBlock:name:));
+                 NS_SWIFT_NAME(removeVariableValue(forBlock:name:))
+                 DEPRECATED_MSG_ATTRIBUTE("Use removeVariable:name:error: instead.");
+
+/**
+ * Returns what the given variable name is defined as, for the specified block or as global variable.
+ * This is the definition `getVariableValue:name:error:` reads, whatever its source:
+ *  * set by `setVariableExpression:name:expression:mimeType:error:`: that expression, e.g. `\frac{1}{2}`
+ *  * defined by a block: the right-hand side of its definition, e.g. `\frac{1}{3}` for `b = 1/3`
+ *  * set by `setVariableValue:name:value:error:`: that value
+ *  * a predefined constant: its symbol, e.g. `\pi`
+ *
+ * @param blockId the identifier of the block, or empty for global variable.
+ * @param name the variable name.
+ * @param mimeType the MIME type of the returned expression. Only `IINKMimeTypeLaTeX` is currently supported.
+ * @param error the recipient for the error description object
+ *  * IINKErrorInvalidArgument when `blockId` is invalid.
+ *  * IINKErrorInvalidArgument when `name` is an invalid variable name, or is not defined.
+ *  * IINKErrorInvalidArgument when the specified MIME type is not supported.
+ *  * IINKErrorRuntime when associated part type is not "Raw Content" or block type is not "Math".
+ *
+ * @return the expression the variable is defined as.
+ *
+ * @since 4.7
+ */
+- (nullable NSString *)getVariableExpression:(nonnull NSString *)blockId
+                                        name:(nonnull NSString *)name
+                                    mimeType:(IINKMimeType)mimeType
+                                       error:(NSError * _Nullable * _Nullable)error
+                                 NS_SWIFT_NAME(getVariableExpression(forBlock:name:mimeType:));
+
+/**
+ * Sets the expression the given variable name is defined as, for the specified block or as global variable.
+ * It replaces the value set by `setVariableValue:name:value:error:` for that name, if any,
+ * and `removeVariable:name:error:` removes it.
+ *
+ * An expression that is a number on its own (e.g. `\frac{1}{2}`) gives the variable that value, which
+ * `getVariableValue:name:error:` returns. Like a block definition though, it is the expression the CAS solver substitutes
+ * where the variable is used, so results keep its exact form: with `a` set to `\frac{1}{3}`, `a + 1` gives
+ * `\frac{4}{3}` in the rational number format, where the value set by `setVariableValue:name:value:error:` gives a decimal
+ * approximation. Any other expression (e.g. `2x + 1`) defines a symbolic variable, substituted by the
+ * expression where it is used: it has no value, so `getVariableValue:name:error:` fails. The variables the expression
+ * uses are resolved in the block where it is substituted, global variable included.
+ *
+ * @note `IINKMathVariableSourceTypeAPI` variables have priority over `IINKMathVariableSourceTypeBlock` variables, which have priority over `IINKMathVariableSourceTypeAPIGlobal` variables:
+ *   a block definition that would depend on itself through this expression is ignored.
+ *   `IINKMathVariableSourceTypePredefined` variables cannot be redefined.
+ * @note symbolic variables are kept but treated as absent while the configuration does not allow them,
+ *   `getVariableExpression:name:mimeType:error:` included: the block definition of that name applies instead if any,
+ *   otherwise the global variable. The numeric ones keep applying.
+ *
+ * @param blockId the identifier of the block, or empty for global variable.
+ * @param name the variable name.
+ * @param expression the expression the variable is defined as.
+ * @param mimeType the MIME type of `expression`. Only `IINKMimeTypeLaTeX` is currently supported.
+ * @param error the recipient for the error description object
+ *  * IINKErrorInvalidArgument when `blockId` is invalid.
+ *  * IINKErrorInvalidArgument when `name` is an invalid or a predefined variable name.
+ *  * IINKErrorInvalidArgument when the specified MIME type is not supported.
+ *  * IINKErrorInvalidArgument when `expression` is empty or invalid, or when it uses `name`.
+ *  * IINKErrorRuntime when "math.solver.type" is not "symbolic" or
+ *    "math.solver.auto-variable-management.allow-symbolic" is `NO`.
+ *  * IINKErrorRuntime when associated part type is not "Raw Content" or block type is not "Math".
+ *
+ * @return `YES` on success, otherwise `NO`.
+ *
+ * @since 4.7
+ */
+- (BOOL)setVariableExpression:(nonnull NSString *)blockId
+                         name:(nonnull NSString *)name
+                   expression:(nonnull NSString *)expression
+                     mimeType:(IINKMimeType)mimeType
+                        error:(NSError * _Nullable * _Nullable)error
+                  NS_SWIFT_NAME(setVariableExpression(forBlock:name:expression:mimeType:));
+
+/**
+ * Removes the definition of the given variable name, for the specified block or as global variable,
+ * whether set by `setVariableValue:name:value:error:` or `setVariableExpression:name:expression:mimeType:error:`.
+ *
+ * @param blockId the identifier of the block, or empty for global variable.
+ * @param name the variable name.
+ * @param error the recipient for the error description object
+ *  * IINKErrorInvalidArgument when `blockId` is invalid.
+ *  * IINKErrorInvalidArgument when `name` is an invalid or a predefined variable name.
+ *  * IINKErrorRuntime when associated part type is not "Raw Content" or block type is not "Math".
+ *
+ * @return a value that is `YES` if the variable existed, otherwise `NO`, or `nil` on error.
+ *
+ * @since 4.7
+ */
+- (nullable IINKBoolValue *)removeVariable:(nonnull NSString *)blockId
+                  name:(nonnull NSString *)name
+                 error:(NSError * _Nullable * _Nullable)error
+           NS_SWIFT_NAME(removeVariable(forBlock:name:));
 
 /**
  * Creates a math external expression from a string, using a copy of `Editor` current configuration.
  *
  * @param expression the math expression to parse.
- * @param mimeType the mime type of the expression. Only `MimeType::LATEX` is currently supported.
+ * @param mimeType the mime type of the expression. Only `IINKMimeTypeLaTeX` is currently supported.
  * @param error the recipient for the error description object
  *  * IINKErrorInvalidArgument when `expression` is invalid.
- *  * IINKErrorInvalidArgument when `mimeType` is invalid.
+ *  * IINKErrorInvalidArgument when the specified MIME type is not supported.
  *
  * @return a math external expression.
  *
@@ -567,5 +697,33 @@ overrideConfiguration:(nullable IINKParameterSet *)overrideConfiguration
                                     mimeType:(IINKMimeType)mimeType
                                        error:(NSError * _Nullable * _Nullable)error
                                  NS_SWIFT_NAME(parse(expression:mimeType:));
+
+/**
+ * Creates a math external expression from the specified block, using a copy of `Editor` current configuration.
+ * The expression is solved and evaluated as the block is: it comes with a copy of the variable definitions
+ * the block resolves, whatever their source (`IINKMathVariableSourceTypeBlock`, `IINKMathVariableSourceTypeAPI`,
+ * `IINKMathVariableSourceTypeAPIGlobal`), direct or indirect, numeric or symbolic.
+ * `IINKMathExternalExpression` `variables` reports them as for the block, with the identifier of their source block.
+ *
+ * The expression is independent of the part: later changes to the part, its blocks or its variables
+ * do not affect it, and it remains usable once the editor is destroyed. Extract the block again to update it.
+ * A value set by `IINKMathExternalExpression` `setVariableValue:value:error:` overrides the copied definition, which
+ * applies again once removed by `IINKMathExternalExpression` `removeVariable:error:`. As on the block, it also applies
+ * to the copied definitions from other blocks that use the variable. `IINKMathExternalExpression` `getVariableValue:error:`
+ * fails with IINKErrorInvalidArgument for a variable that has no numeric value.
+ *
+ * @param blockId the identifier of the block.
+ * @param error the recipient for the error description object
+ *  * IINKErrorInvalidArgument when `blockId` is invalid, or when the block holds no expression.
+ *  * IINKErrorRuntime when associated part type is not "Raw Content" or block type is not "Math".
+ *  * IINKErrorRuntime when the block is not recognized as math, as "raw-content.recognition.types" does not include it.
+ *
+ * @return a math external expression, whose `expression` is the block expression as LaTeX.
+ *
+ * @since 4.7
+ */
+- (nullable IINKMathExternalExpression *)extractExternalExpression:(nonnull NSString *)blockId
+                                                             error:(NSError * _Nullable * _Nullable)error
+                                                     NS_SWIFT_NAME(extractExternalExpression(forBlock:));
 
 @end
